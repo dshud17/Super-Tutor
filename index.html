@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Tutor Pro</title>
+
+    <!-- ✅ BEAUTIFUL SVG FAVICON (shows on GitHub & browser tabs) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%230ea5e9'/><stop offset='100%25' stop-color='%238b5cf6'/></linearGradient></defs><rect width='100' height='100' rx='22' fill='url(%23g)'/><text y='62' x='50' text-anchor='middle' font-size='52' font-family='serif'>🎓</text></svg>">
+
+    <!-- ✅ PWA / Apple Touch Icon (for mobile home screen) -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'><stop offset='0%25' stop-color='%230ea5e9'/><stop offset='100%25' stop-color='%238b5cf6'/></linearGradient></defs><rect width='100' height='100' rx='22' fill='url(%23g)'/><text y='62' x='50' text-anchor='middle' font-size='52' font-family='serif'>🎓</text></svg>">
+
+    <meta name="theme-color" content="#0ea5e9">
+    <meta name="application-name" content="AI Tutor Pro">
+    <meta name="description" content="AI-powered study dashboard with Hinglish explanations">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --accent: #38bdf8; --bg: #0f172a; --card: #1e293b; --txt: #f1f5f9;
+            --yellow: #fde047; --green: #10b981; --red: #ef4444; --purple: #8b5cf6;
+            --sidebar: #111827; --orange: #f97316;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        html, body { height: 100%; width: 100%; background: var(--bg); color: var(--txt); font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        .wrapper { display: flex; height: 100dvh; width: 100vw; position: relative; }
+
+        /* SIDEBAR */
+        #sidebar { width: 260px; height: 100%; background: var(--sidebar); border-right: 1px solid #334155; display: flex; flex-direction: column; transition: transform 0.3s ease; z-index: 3000; position: absolute; left: 0; transform: translateX(-100%); }
+        #sidebar.open { transform: translateX(0); }
+        #menu-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2500; }
+        #menu-overlay.show { display: block; }
+        .sidebar-header { padding: 20px; font-weight: bold; color: var(--accent); border-bottom: 1px solid #334155; display: flex; align-items: center; gap: 10px; }
+        .chapter-list { flex: 1; overflow-y: auto; padding: 10px; }
+        .chapter-item { padding: 12px; background: #1f2937; border-radius: 8px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+
+        /* MAIN */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; width: 100%; }
+        header { padding: 12px 15px; background: var(--card); border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .header-logo { width: 32px; height: 32px; background: linear-gradient(135deg, #0ea5e9, #8b5cf6); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+        .main-scroll { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 15px; }
+        .card { background: var(--card); border-radius: 12px; padding: 18px; border: 1px solid #334155; }
+        textarea, input[type="text"], input[type="password"] { width: 100%; background: #0f172a; color: white; border: 1px solid #475569; border-radius: 8px; padding: 12px; outline: none; margin-bottom: 10px; font-size: 14px; }
+        #response-area { min-height: 200px; background: #0a0f1d; border-radius: 10px; padding: 25px; line-height: 1.7; border: 2px solid #334155; color: #fff; text-align: justify; white-space: pre-wrap; font-size: 20px; }
+        .btn { border: none; border-radius: 10px; font-weight: bold; cursor: pointer; padding: 12px; font-size: 13px; color: white; display: flex; align-items: center; justify-content: center; gap: 5px; transition: opacity 0.2s; }
+        .btn:active { opacity: 0.7; }
+        .btn-blue { background: var(--accent); color: #0f172a; }
+        .btn-green { background: var(--green); }
+        .btn-red { background: var(--red); }
+        .btn-purple { background: var(--purple); width: 100%; }
+        .btn-orange { background: var(--orange); }
+        .btn-orange { background: var(--orange); }
+
+        /* API KEY MODAL */
+        #api-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9000; align-items: center; justify-content: center; padding: 20px; }
+        #api-modal.show { display: flex; }
+        .api-modal-box { background: #1e293b; border-radius: 20px; padding: 30px; width: 100%; max-width: 420px; border: 2px solid var(--purple); }
+        .api-modal-logo { width: 72px; height: 72px; background: linear-gradient(135deg, #0ea5e9, #8b5cf6); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 38px; margin: 0 auto 15px; }
+        .api-modal-title { text-align: center; font-size: 22px; font-weight: bold; color: var(--accent); margin-bottom: 6px; }
+        .api-modal-sub { text-align: center; font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+        .api-input-wrap { position: relative; }
+        .api-input-wrap input { padding-right: 45px; margin-bottom: 6px; }
+        .eye-btn { position: absolute; right: 12px; top: 12px; background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 18px; }
+        .api-hint { font-size: 12px; color: #64748b; margin-bottom: 16px; }
+        .api-hint a { color: var(--accent); text-decoration: none; }
+        .api-status { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; display: none; }
+        .api-status.ok { background: #064e3b; color: #6ee7b7; display: block; }
+        .api-status.err { background: #450a0a; color: #fca5a5; display: block; }
+        .model-select { width: 100%; background: #0f172a; color: white; border: 1px solid #475569; border-radius: 8px; padding: 12px; outline: none; margin-bottom: 12px; font-size: 14px; }
+
+        /* API KEY INDICATOR in header */
+        .api-badge { font-size: 11px; padding: 3px 8px; border-radius: 20px; cursor: pointer; font-weight: bold; }
+        .api-badge.set { background: #064e3b; color: #6ee7b7; }
+        .api-badge.unset { background: #450a0a; color: #fca5a5; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* FULLSCREEN */
+        #fs-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 4000; flex-direction: column; }
+        .fs-header { padding: 15px; background: #111; border-bottom: 1px solid #333; display: flex; gap: 10px; align-items: center; }
+        #fs-body { flex: 1; overflow-y: auto; padding: 40px 20px; line-height: 1.8; text-align: justify; }
+
+        .bottom-nav { background: var(--card); border-top: 1px solid #334155; padding: 12px; }
+        .photo-preview-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .photo-thumb-box { position: relative; width: 80px; height: 80px; border-radius: 8px; overflow: hidden; border: 2px solid var(--accent); }
+        .photo-thumb-box img { width: 100%; height: 100%; object-fit: cover; }
+        .photo-thumb-box .del-btn { position: absolute; top: 2px; right: 2px; background: var(--red); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .photo-count-badge { background: var(--purple); color: white; font-size: 12px; padding: 4px 10px; border-radius: 20px; margin-top: 6px; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<!-- ======= API KEY MODAL ======= -->
+<div id="api-modal" class="show">
+    <div class="api-modal-box">
+        <div class="api-modal-logo">🎓</div>
+        <div class="api-modal-title">AI Tutor Pro</div>
+        <div class="api-modal-sub">Enter your Gemini API key to start learning</div>
+
+        <label style="font-size:13px; color:#94a3b8; margin-bottom:6px; display:block;">Gemini API Key</label>
+        <div class="api-input-wrap">
+            <input type="password" id="api-key-input" placeholder="AIzaSy...">
+            <button class="eye-btn" onclick="toggleEye()">👁️</button>
+        </div>
+        <div class="api-hint">
+            Get free key at <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a>
+        </div>
+
+        <label style="font-size:13px; color:#94a3b8; margin-bottom:6px; display:block;">Model</label>
+        <select class="model-select" id="model-select">
+            <option value="gemini-2.5-flash" selected>⚡ gemini-2.5-flash (Recommended)</option>
+            <option value="gemini-2.5-pro">🧠 gemini-2.5-pro (Powerful)</option>
+            <option value="gemini-2.0-flash">🚀 gemini-2.0-flash (Fast)</option>
+            <option value="gemini-1.5-flash">💨 gemini-1.5-flash (Lite)</option>
+            <option value="gemini-1.5-pro">🔬 gemini-1.5-pro (Advanced)</option>
+        </select>
+
+        <div id="api-status" class="api-status"></div>
+
+        <button class="btn btn-purple" onclick="saveAPIKey()" style="margin-bottom:10px;">🔑 Save & Start</button>
+        <button class="btn" style="background:#334155; width:100%; font-size:12px;" onclick="closeAPIModal()">Skip (use saved key)</button>
+    </div>
+</div>
+
+<div id="menu-overlay" onclick="toggleSidebar()"></div>
+
+<div class="wrapper">
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <div class="header-logo">🎓</div>
+            📚 MY LIBRARY
+        </div>
+        <div class="chapter-list" id="chapter-list"></div>
+    </div>
+
+    <div class="main-content">
+        <header>
+            <div class="header-left">
+                <span onclick="toggleSidebar()" style="cursor:pointer; font-size:24px; padding: 5px;">☰</span>
+                <div class="header-logo">🎓</div>
+                <span style="font-weight: bold; color: var(--accent); font-size: 14px;">AI TUTOR PRO</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <span id="api-badge" class="api-badge unset" onclick="openAPIModal()">⚙️ API Key</span>
+                <button class="btn btn-red" style="padding: 8px 12px; font-size:12px;" onclick="clearAllFields()">Reset 🗑️</button>
+            </div>
+        </header>
+
+        <div class="main-scroll">
+            <div class="card">
+                <strong>📖 1. Study Material</strong>
+                <input type="text" id="chap-name" placeholder="Chapter Name...">
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-blue" style="flex:1" onclick="document.getElementById('file-ch').click()">📷 Photo Scan</button>
+                    <button class="btn btn-green" style="flex:1" onclick="saveLogic()">🔍 Save to Library</button>
+                </div>
+                <div id="ch-preview-wrap" style="display:none; margin-top:10px;">
+                    <div class="photo-preview-wrap" id="ch-thumbs"></div>
+                    <span class="photo-count-badge" id="ch-count">0 photos</span>
+                    <button class="btn btn-red" style="margin-top:8px; padding:6px 14px; font-size:12px;" onclick="clearPhotos('ch')">🗑️ Clear All Photos</button>
+                </div>
+                <textarea id="ch-text" rows="2" style="margin-top:10px;" placeholder="Paste text or scan photos..."></textarea>
+                <button class="btn btn-green" style="width:100%;" onclick="processAI('explain')">🚀 Explain (Hinglish Flow)</button>
+            </div>
+
+            <div class="card" style="border: 2px solid var(--purple);">
+                <strong>🎙️ 2. Doubt Solver</strong>
+                <button class="btn btn-purple" onclick="initMic()" style="margin-bottom:10px;">🎤 Ask Anything</button>
+                <div style="display:flex; gap:5px;">
+                    <input type="text" id="type-q" placeholder="Type doubt..." style="margin:0;">
+                    <button class="btn btn-blue" onclick="handleDoubt(document.getElementById('type-q').value)">Go</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <strong>📝 3. Test & Questions</strong>
+                <input type="text" id="test-demand" placeholder="Ex: 5 long questions">
+                <button class="btn btn-blue" style="width:100%; margin-bottom:10px;" onclick="processAI('make-test')">Generate Questions ONLY</button>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                    <button class="btn btn-green" onclick="processAI('gen-ans')">🤖 AI Answer</button>
+                    <button class="btn btn-red" onclick="document.getElementById('file-ts').click();">Grade Photos 🚀</button>
+                </div>
+                <div id="ts-preview-wrap" style="display:none; margin-top:10px;">
+                    <div class="photo-preview-wrap" id="ts-thumbs"></div>
+                    <span class="photo-count-badge" id="ts-count">0 photos</span>
+                    <button class="btn btn-red" style="margin-top:8px; padding:6px 14px; font-size:12px;" onclick="clearPhotos('ts')">🗑️ Clear All Photos</button>
+                    <button class="btn btn-purple" style="margin-top:8px; padding:6px 14px; font-size:12px; width:auto;" onclick="processAI('check-test')">✅ Grade Now</button>
+                </div>
+            </div>
+
+            <!-- ✅ NEW: FREE PROMPT GENERATOR - No Context Needed -->
+            <div class="card" style="border: 2px solid var(--orange);">
+                <strong>✨ 4. Free Prompt Generator</strong>
+                <p style="font-size:12px; color:#94a3b8; margin: 6px 0 10px;">Koi bhi cheez banao — context ki zarurat nahi. Jo maango woh bane.</p>
+                <textarea id="free-prompt" rows="3" placeholder="Examples:&#10;• 10 MCQ on photosynthesis with options A B C D&#10;• 5 True/False on French Revolution&#10;• Fill in the blanks: Tenses in English grammar&#10;• 3 long questions on Mughal Empire in Hindi&#10;• Grammar exercise: Identify verb in sentences&#10;• 20 one-word answers on human body"></textarea>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                    <button class="btn btn-orange" onclick="freeGenerate()">🚀 Generate Now</button>
+                    <button class="btn btn-green" onclick="saveFreePDF()">📥 Download PDF</button>
+                </div>
+                <div id="free-response-area" style="display:none; margin-top:12px; min-height:150px; background:#0a0f1d; border-radius:10px; padding:20px; line-height:1.7; border:2px solid var(--orange); color:#fff; white-space:pre-wrap; font-size:18px;"></div>
+            </div>
+
+            <div class="card">
+                <div id="response-area">AI Results...</div>
+                <div style="display:flex; gap:10px; margin-top:15px;">
+                    <button class="btn btn-blue" style="flex:1" onclick="openFS()">📺 Full Screen</button>
+                    <button class="btn btn-green" style="flex:1" onclick="savePDF()">📥 Save PDF</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom: 10px;">
+                <span style="font-size:12px;">Speed:</span>
+                <input type="range" id="main-speed" min="0.5" max="2.0" step="0.1" value="1.25" style="flex:1; margin-bottom:0;">
+                <span id="speed-val" style="font-size:12px;">1.25x</span>
+            </div>
+            <button class="btn btn-red" style="width:100%;" onclick="window.speechSynthesis.cancel()">🛑 STOP AUDIO</button>
+        </div>
+    </div>
+</div>
+
+<div id="fs-overlay">
+    <div class="fs-header">
+        <button class="btn btn-red" onclick="closeFS()">Exit ✕</button>
+        <button class="btn btn-blue" onclick="changeFSFont(-2)">A-</button>
+        <button class="btn btn-blue" onclick="changeFSFont(2)">A+</button>
+    </div>
+    <div id="fs-body" style="font-size: 22px;"></div>
+</div>
+
+<input type="file" id="file-ch" accept="image/*" capture="environment" style="display:none;" onchange="handleFile(this, 'ch')">
+<input type="file" id="file-ts" accept="image/*" capture="environment" style="display:none;" onchange="handleFile(this, 'ts')">
+
+<script>
+    // ===== API KEY MANAGEMENT =====
+    let USER_KEY = localStorage.getItem('gemini_api_key') || "";
+    let USER_MODEL = localStorage.getItem('gemini_model') || "gemini-2.5-flash";
+
+    function openAPIModal() {
+        document.getElementById('api-key-input').value = USER_KEY;
+        document.getElementById('model-select').value = USER_MODEL;
+        document.getElementById('api-status').className = 'api-status';
+        document.getElementById('api-modal').classList.add('show');
+    }
+
+    function closeAPIModal() {
+        if (!USER_KEY) {
+            document.getElementById('api-status').className = 'api-status err';
+            document.getElementById('api-status').innerText = '❌ API key required to use the app!';
+            return;
+        }
+        document.getElementById('api-modal').classList.remove('show');
+    }
+
+    function saveAPIKey() {
+        const key = document.getElementById('api-key-input').value.trim();
+        const model = document.getElementById('model-select').value;
+        if (!key || !key.startsWith('AIza')) {
+            document.getElementById('api-status').className = 'api-status err';
+            document.getElementById('api-status').innerText = '❌ Invalid key! Gemini keys start with AIza...';
+            return;
+        }
+        USER_KEY = key;
+        USER_MODEL = model;
+        localStorage.setItem('gemini_api_key', key);
+        localStorage.setItem('gemini_model', model);
+        document.getElementById('api-status').className = 'api-status ok';
+        document.getElementById('api-status').innerText = '✅ Key saved! Model: ' + model;
+        updateAPIBadge();
+        setTimeout(() => document.getElementById('api-modal').classList.remove('show'), 1000);
+    }
+
+    function toggleEye() {
+        const inp = document.getElementById('api-key-input');
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function updateAPIBadge() {
+        const badge = document.getElementById('api-badge');
+        if (USER_KEY) {
+            badge.className = 'api-badge set';
+            badge.innerText = '✅ ' + USER_MODEL.replace('gemini-', '');
+        } else {
+            badge.className = 'api-badge unset';
+            badge.innerText = '⚠️ Set API Key';
+        }
+    }
+
+    // Init: if key already saved, skip modal
+    if (USER_KEY) {
+        document.getElementById('api-modal').classList.remove('show');
+    }
+    document.getElementById('api-key-input').value = USER_KEY;
+    document.getElementById('model-select').value = USER_MODEL;
+    updateAPIBadge();
+
+    // ===== APP LOGIC =====
+    const synth = window.speechSynthesis;
+    let chData = [], tsData = [], sentences = [], genTestText = "";
+    let savedChapters = JSON.parse(localStorage.getItem('myChapters') || '{}');
+    let recognition, currentFSFontSize = 22;
+
+    document.getElementById('main-speed').oninput = (e) => {
+        document.getElementById('speed-val').innerText = e.target.value + 'x';
+    };
+
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('menu-overlay').classList.toggle('show');
+    }
+
+    function loadChapterList() {
+        const list = document.getElementById('chapter-list'); list.innerHTML = "";
+        Object.keys(savedChapters).forEach(name => {
+            const div = document.createElement('div'); div.className = 'chapter-item';
+            div.innerHTML = `<span onclick="selectChapter('${name.replace(/'/g, "\\'")}')">${name}</span>
+                             <span onclick="deleteChapter('${name.replace(/'/g, "\\'")}')">🗑️</span>`;
+            list.appendChild(div);
+        });
+    }
+
+    function selectChapter(name) {
+        document.getElementById('chap-name').value = name;
+        document.getElementById('ch-text').value = savedChapters[name];
+        toggleSidebar();
+    }
+
+    function handleFile(input, type) {
+        const file = input.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const b64 = e.target.result.split(',')[1];
+            if(type === 'ch') { chData.push(b64); addThumb('ch', e.target.result, chData.length - 1); }
+            else { tsData.push(b64); addThumb('ts', e.target.result, tsData.length - 1); }
+        };
+        reader.readAsDataURL(file); input.value = '';
+    }
+
+    function addThumb(type, dataUrl, idx) {
+        const wrap = document.getElementById(type + '-preview-wrap');
+        const thumbsDiv = document.getElementById(type + '-thumbs');
+        const countBadge = document.getElementById(type + '-count');
+        wrap.style.display = 'block';
+        const box = document.createElement('div'); box.className = 'photo-thumb-box'; box.id = type + '-thumb-' + idx;
+        const img = document.createElement('img'); img.src = dataUrl;
+        const delBtn = document.createElement('button'); delBtn.className = 'del-btn'; delBtn.innerHTML = '✕';
+        delBtn.onclick = () => removeThumb(type, idx);
+        box.appendChild(img); box.appendChild(delBtn); thumbsDiv.appendChild(box);
+        const arr = type === 'ch' ? chData : tsData;
+        countBadge.innerText = arr.length + ' photo' + (arr.length > 1 ? 's' : '') + ' added ✅';
+    }
+
+    function removeThumb(type, idx) {
+        if(type === 'ch') { chData.splice(idx, 1); } else { tsData.splice(idx, 1); }
+        const arr = type === 'ch' ? chData : tsData;
+        document.getElementById(type + '-thumbs').innerHTML = '';
+        if(arr.length === 0) { document.getElementById(type + '-preview-wrap').style.display = 'none'; }
+        else { arr.forEach((b64, i) => addThumb(type, 'data:image/jpeg;base64,' + b64, i)); }
+    }
+
+    function clearPhotos(type) {
+        if(type === 'ch') { chData = []; } else { tsData = []; }
+        document.getElementById(type + '-thumbs').innerHTML = '';
+        document.getElementById(type + '-preview-wrap').style.display = 'none';
+    }
+
+    async function saveLogic() {
+        const name = document.getElementById('chap-name').value.trim();
+        const manualText = document.getElementById('ch-text').value.trim();
+        if (!name) { alert("Please enter chapter name!"); return; }
+        if (chData.length > 0) { await processAI('scan-ch'); }
+        else if (manualText) { savedChapters[name] = manualText; localStorage.setItem('myChapters', JSON.stringify(savedChapters)); loadChapterList(); document.getElementById('response-area').innerText = "Manual text saved!"; }
+        else { alert("Take photo or paste text!"); }
+    }
+
+    async function processAI(task) {
+        if (!USER_KEY) { openAPIModal(); return; }
+        const area = document.getElementById('response-area'); area.innerText = "⏳ AI Processing...";
+        let p = "", imgs = [], ctx = document.getElementById('ch-text').value;
+        const cleanNoSymbol = " STRICTLY NO symbols like * # / quotes or brackets. Use plain text flow only. NO emojis.";
+        const hinglishRule = " Answer in detailed Hinglish (mix of Hindi and English, written in Roman script) flow." + cleanNoSymbol;
+        const demand = document.getElementById('test-demand').value;
+        const demandLower = demand.toLowerCase();
+        const isFillBlank = demandLower.includes('fill') || demandLower.includes('blank') || demandLower.includes('रिक्त') || demandLower.includes('खाली');
+        const blankRule = isFillBlank ? " For fill in the blanks: use exactly 10 consecutive underscores __________ as blank in every sentence." : "";
+        const wantsHindi = demandLower.includes('hindi') || demandLower.includes('हिंदी') || demandLower.includes('हिन्दी');
+        const questionLangRule = wantsHindi
+            ? " Generate questions in Hindi (Devanagari script). DO NOT give answers." + cleanNoSymbol + blankRule
+            : " Generate questions in English only. DO NOT give answers." + cleanNoSymbol + blankRule;
+        const answerLangRule = wantsHindi
+            ? " Answer in Hindi (Devanagari script). Detailed and clear." + cleanNoSymbol
+            : " Answer in English only. Detailed and clear." + cleanNoSymbol;
+
+        if(task==='scan-ch') { p="Extract text from photo logically." + cleanNoSymbol; imgs = chData; }
+        else if(task==='explain') { p="Detailed Hinglish explanation of: " + ctx + hinglishRule; }
+        else if(task==='make-test') { p=`Demand: ${demand}. Context: ${ctx}.` + questionLangRule; }
+        else if(task==='gen-ans') { if(!genTestText) { area.innerText = "Generate test first!"; return; } p = `Give detailed answers for these questions: ${genTestText}.` + answerLangRule; }
+        else if(task==='check-test') { p=`Grade the student's work. Give feedback in English.` + cleanNoSymbol; imgs = tsData; }
+
+        const res = await aiFetch(p, imgs);
+        if(task==='scan-ch') {
+            const name = document.getElementById('chap-name').value || "Scanned Chapter";
+            savedChapters[name] = res; localStorage.setItem('myChapters', JSON.stringify(savedChapters));
+            document.getElementById('ch-text').value = res; loadChapterList(); area.innerText = "Saved!";
+            chData = [];
+        } else {
+            if(task==='make-test') genTestText = res;
+            render(res);
+        }
+    }
+
+    async function aiFetch(p, imgs) {
+        const parts = [{ text: p }];
+        imgs.forEach(b => parts.push({ inline_data: { mime_type: "image/jpeg", data: b } }));
+        try {
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${USER_MODEL}:generateContent?key=${USER_KEY}`, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ contents: [{ parts: parts }] })
+            });
+            const d = await r.json();
+            if (d.error) {
+                if (d.error.code === 400 || d.error.code === 403) { openAPIModal(); return "Invalid API Key! Please re-enter."; }
+                return "Error: " + d.error.message;
+            }
+            return d.candidates[0].content.parts[0].text.replace(/[*#~"]/g, '').trim();
+        } catch(e) {
+            return "Network error: " + e.message;
+        }
+    }
+
+    function render(text) {
+        const area = document.getElementById('response-area'); area.innerHTML = "";
+        sentences = text.match(/[^.!?।]+[.!?/]?/g) || [text];
+        sentences.forEach((s, i) => {
+            const span = document.createElement('span'); span.innerText = s + " ";
+            span.id = "s-"+i; span.onclick = () => { synth.cancel(); speak(i); };
+            area.appendChild(span);
+        });
+        speak(0);
+    }
+
+    function speak(idx) {
+        if (idx >= sentences.length) return;
+        document.querySelectorAll('span').forEach(s => s.classList.remove('active-now'));
+        const currentSpan = document.getElementById("s-" + idx);
+        if (currentSpan) { currentSpan.classList.add('active-now'); currentSpan.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        const ut = new SpeechSynthesisUtterance(sentences[idx]);
+        const voices = synth.getVoices();
+        const hindiFemale = voices.find(v => (v.lang.includes('hi')) && (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('google')));
+        if(hindiFemale) ut.voice = hindiFemale;
+        ut.lang = 'hi-IN'; ut.rate = document.getElementById('main-speed').value;
+        ut.onend = () => speak(idx + 1);
+        synth.speak(ut);
+    }
+
+    function openFS() { document.getElementById('fs-overlay').style.display = 'flex'; document.getElementById('fs-body').innerHTML = document.getElementById('response-area').innerHTML; }
+    function closeFS() { document.getElementById('fs-overlay').style.display = 'none'; }
+    function changeFSFont(delta) { currentFSFontSize += delta; document.getElementById('fs-body').style.fontSize = currentFSFontSize + 'px'; }
+
+    async function handleDoubt(q) {
+        if(!q) return;
+        if(!USER_KEY) { openAPIModal(); return; }
+        const isHindiQ = /[\u0900-\u097F]/.test(q);
+        const langRule = isHindiQ ? " Answer in Hindi (Devanagari script). Plain text no symbols." : " Answer in English only. Plain text no symbols.";
+        const res = await aiFetch(`Context: ${document.getElementById('ch-text').value}. Question: ${q}.` + langRule, []);
+        render(res);
+    }
+
+    function initMic() {
+        const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new Speech(); recognition.lang = 'hi-IN';
+        recognition.onresult = (e) => handleDoubt(e.results[0][0].transcript);
+        recognition.start();
+    }
+
+    // ===== FREE PROMPT GENERATOR (No Context) =====
+    let freeGenText = "";
+
+    async function freeGenerate() {
+        if (!USER_KEY) { openAPIModal(); return; }
+        const prompt = document.getElementById('free-prompt').value.trim();
+        if (!prompt) { alert("Pehle kuch likho — kya banana hai?"); return; }
+        const freeArea = document.getElementById('free-response-area');
+        freeArea.style.display = 'block';
+        freeArea.innerText = "⏳ Generating...";
+
+        const cleanRule = " STRICTLY NO symbols like * # / quotes or markdown formatting. Use plain text only. Number each question clearly. NO emojis.";
+        const fullPrompt = `You are an expert question paper maker. Generate exactly as requested below. Follow the instructions precisely regarding question type, count, subject, and language.\n\nRequest: ${prompt}` + cleanRule;
+
+        const res = await aiFetch(fullPrompt, []);
+        freeGenText = res;
+        freeArea.innerText = res;
+    }
+
+    function saveFreePDF() {
+        const text = freeGenText || document.getElementById('free-response-area').innerText;
+        if (!text || text === "⏳ Generating..." || text === "") { alert("Pehle Generate karo!"); return; }
+        const pdfContent = document.createElement('div');
+        pdfContent.style.cssText = 'padding:72px 60px; font-family:"Times New Roman",serif; font-size:13pt; line-height:1.9; color:black; background:white; text-align:justify;';
+        const prompt = document.getElementById('free-prompt').value.trim();
+        const h = document.createElement('h2');
+        h.innerText = prompt.length > 60 ? prompt.substring(0, 60) + "..." : prompt;
+        h.style.cssText = "text-align:center; margin-bottom:30px; font-size:15pt; font-family:'Times New Roman',serif;";
+        pdfContent.appendChild(h);
+        text.split('\n').forEach(line => {
+            if(line.trim()) {
+                const para = document.createElement('p');
+                para.innerText = line.trim();
+                para.style.cssText = "margin-bottom:16px; page-break-inside:avoid; font-family:'Times New Roman',serif; font-size:13pt;";
+                pdfContent.appendChild(para);
+            }
+        });
+        html2pdf().set({ margin: [1, 1, 1, 1], filename: 'Questions.pdf', jsPDF: { unit: 'in', format: 'a4' } }).from(pdfContent).save();
+    }
+
+    function savePDF() {
+        const text = document.getElementById('response-area').innerText;
+        const pdfContent = document.createElement('div');
+        pdfContent.style.cssText = 'padding:72px 60px; font-family:"Times New Roman",serif; font-size:13pt; line-height:1.9; color:black; background:white; text-align:justify;';
+        const h = document.createElement('h2');
+        h.innerText = document.getElementById('chap-name').value || "Notes";
+        h.style.cssText = "text-align:center; margin-bottom:30px; font-size:15pt; font-family:'Times New Roman',serif;";
+        pdfContent.appendChild(h);
+        text.split('\n').forEach(p => {
+            if(p.trim()){
+                const para = document.createElement('p');
+                para.innerText = p.trim();
+                para.style.cssText = "margin-bottom:16px; page-break-inside:avoid; font-family:'Times New Roman',serif; font-size:13pt;";
+                pdfContent.appendChild(para);
+            }
+        });
+        html2pdf().set({ margin: [1, 1, 1, 1], filename: 'StudyNotes.pdf', jsPDF: { unit: 'in', format: 'a4' } }).from(pdfContent).save();
+    }
+
+    function deleteChapter(name) { delete savedChapters[name]; localStorage.setItem('myChapters', JSON.stringify(savedChapters)); loadChapterList(); }
+
+    function clearAllFields() {
+        document.getElementById('chap-name').value = "";
+        document.getElementById('ch-text').value = "";
+        document.getElementById('type-q').value = "";
+        document.getElementById('test-demand').value = "";
+        document.getElementById('free-prompt').value = "";
+        document.getElementById('free-response-area').style.display = 'none';
+        document.getElementById('free-response-area').innerText = "";
+        document.getElementById('response-area').innerText = "All inputs cleared!";
+        chData = []; tsData = []; genTestText = ""; freeGenText = "";
+        clearPhotos('ch'); clearPhotos('ts');
+        window.speechSynthesis.cancel();
+    }
+
+    loadChapterList();
+    window.speechSynthesis.onvoiceschanged = () => synth.getVoices();
+</script>
+</body>
+</html>
